@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة استرجاع المحجوزات</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- ✅ مكتبة SheetJS لتصدير Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <head>
+    <style>
+        #setup-section {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.1) 80%);
+            backdrop-filter: blur(0px);
+            -webkit-backdrop-filter: blur(0px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+        }
+    </style>
+</head>
+    <style>
+        
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Cairo:wght@400;700;900&display=swap');
+
+        body {
+            margin: 0; padding: 0; min-height: 100vh;
+            font-family: 'Cairo', sans-serif;
+            background: #020617;
+            color: white;
+            overflow-x: hidden;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+            padding: 30px 0;
+        }
+
+        .bg-slider { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+        .slide {
+            position: absolute; inset: 0; opacity: 0;
+            background-size: cover; background-position: center;
+            transform: scale(1.2); transition: opacity 4s ease-in-out;
+        } 
+        .slide.active { opacity: 0.40; }
+
+        #mo-overlay {
+            position: fixed; inset: 0; z-index: 9999;
+            background: #020617; display: flex; align-items: center; justify-content: center;
+        }
+
+        #stars-bg {
+            position: fixed; inset: -50px; z-index: 1;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.01) 0%, #020617 100%);
+            pointer-events: none;
+        }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0.3; }
+
+        .glass-panel {
+            display: flex; width: 70%; max-width: 1100px; min-height: 80vh; 
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(0px) brightness(1.9);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 30px; overflow: hidden;
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+            z-index: 10; position: relative;
+            opacity: 0; transform: scale(0.9);
+            transition: all 1.2s cubic-bezier(0.19, 1, 0.22, 1);
+            margin-bottom: 30px;
+        }
+        .system-ready .glass-panel { opacity: 1; transform: scale(1); }
+
+        .archive-container {
+            width: 92%; max-width: 1100px; z-index: 10; position: relative;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px; padding: 25px;
+            opacity: 0; transform: translateY(20px);
+            transition: all 0.8s ease 0.5s;
+        }
+        .system-ready .archive-container { opacity: 1; transform: translateY(0); }
+
+        .search-box {
+            width: 100%; background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px; padding: 12px 20px; color: white;
+            margin-bottom: 20px; outline: none; transition: 0.3s;
+            font-size: 0.9rem;
+        }
+        .search-box:focus { border-color: #e2e8f0; background: rgba(255, 255, 255, 0.5); }
+
+        .archive-table { width: 100%; border-collapse: collapse; text-align: right; }
+        .archive-table th { color: #3b82f6; padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .archive-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .btn-action { cursor: pointer; transition: 0.2s; margin: 0 5px; }
+        .btn-action:hover { transform: scale(1.2); }
+
+        .system-focus { 
+            border-color: rgba(59, 130, 246, 0.5);
+            box-shadow: 0 0 100px rgba(59, 130, 246, 0.4);
+            animation: panelPulse 4s infinite alternate ease-in-out;
+        }
+        @keyframes panelPulse {
+            0% { box-shadow: 0 0 60px rgba(59, 130, 246, 0.3); }
+            100% { box-shadow: 0 0 120px rgba(59, 130, 246, 0.6); }
+        }
+
+        .art-side {
+            width: 35%; background: rgba(0, 0, 0, 0.4);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 40px; border-left: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+        
+        .art-side::after {
+            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+            box-shadow: 0 0 15px #3b82f6;
+            animation: scanMain 4s linear infinite;
+        }
+        @keyframes scanMain { 0% { top: 0; } 100% { top: 100%; } }
+
+        .art-box {
+            width: 180px; height: 240px;
+            filter: drop-shadow(0 0 20px rgba(37, 99, 235, 0.4));
+            animation: floating 6s infinite ease-in-out;
+        }
+        @keyframes floating { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .form-side { width: 65%; padding: 45px; overflow-y: auto; color: white; }
+        .input-field {
+            width: 100%; background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px; padding: 15px; color: white;
+            margin-bottom: 18px; outline: none; transition: 0.3s;
+        }
+        .input-field:focus { border-color: #3b82f6; box-shadow: 0 0 15px rgba(59, 130, 246, 0.3); }
+
+        .btn-generate {
+            background: #fff; color: #000; font-weight: 900;
+            width: 100%; padding: 20px; border-radius: 12px;
+            text-transform: uppercase; letter-spacing: 4px;
+            transition: 0.3s; cursor: pointer; border: none;
+        }
+        .btn-generate:hover { background: #3b82f6; color: #fff; box-shadow: 0 0 30px #3b82f6; }
+
+        /* ✅ زر تصدير Excel */
+        .btn-excel {
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            color: #22c55e; font-weight: 800;
+            padding: 10px 20px; border-radius: 12px;
+            cursor: pointer; transition: 0.3s;
+            display: flex; align-items: center; gap: 8px;
+            font-family: 'Cairo', sans-serif; font-size: 0.9rem;
+        }
+        .btn-excel:hover { background: rgba(34, 197, 94, 0.3); box-shadow: 0 0 20px rgba(34, 197, 94, 0.3); }
+
+        #preview-overlay {
+            position: fixed; inset: 0; background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            z-index: 2000; display: none; overflow-y: auto; padding: 120px 0 40px 0;
+            backdrop-filter: blur(15px);
+            animation: fadeInPage 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        @keyframes fadeInPage {
+            from { opacity: 0; transform: scale(1.1); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .paper-a4 {
+            width: 210mm; min-height: 297mm;
+            background: white; color: black; padding: 20mm;
+            margin: 0 auto; box-shadow: 0 0 80px rgba(0,0,0,0.6);
+            border-radius: 4px;
+        }
+
+        .wrap-container {
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            line-height: 1.8;
+            word-break: break-word;
+            white-space: normal;
+        }
+
+        .glass-toolbar {
+            position: fixed; top: 25px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 800px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px; padding: 12px 30px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 2100;
+        }
+
+        .btn-nav {
+            display: inline-flex; align-items: center; gap: 10px;
+            padding: 10px 20px; border-radius: 12px; font-weight: 800;
+            cursor: pointer;
+        }
+ 
+        /* ✅ Modal التعديل */
+        #edit-modal {
+            position: fixed; inset: 0; z-index: 5000;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(10px);
+            display: none; align-items: center; justify-content: center;
+        }
+        #edit-modal.open { display: flex; }
+
+        .modal-box {
+            background: #0f172a;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            border-radius: 20px; padding: 35px;
+            width: 90%; max-width: 550px;
+            box-shadow: 0 0 60px rgba(59, 130, 246, 0.3);
+            animation: modalIn 0.3s ease;
+        }
+        @keyframes modalIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .modal-box h2 { color: #3b82f6; font-size: 1.3rem; font-weight: 900; margin-bottom: 20px; }
+        .modal-input {
+            width: 100%; background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px; padding: 12px; color: white;
+            margin-bottom: 14px; outline: none; transition: 0.3s;
+            font-family: 'Cairo', sans-serif;
+        }
+        .modal-input:focus { border-color: #3b82f6; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 10px; }
+        .btn-save-edit {
+            flex: 1; background: #3b82f6; color: white; font-weight: 900;
+            padding: 13px; border-radius: 10px; border: none; cursor: pointer;
+            font-family: 'Cairo', sans-serif; transition: 0.3s;
+        }
+        .btn-save-edit:hover { background: #2563eb; }
+        .btn-cancel-edit {
+            flex: 1; background: rgba(255,255,255,0.08); color: white; font-weight: 700;
+            padding: 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer; font-family: 'Cairo', sans-serif; transition: 0.3s;
+        }
+        .btn-cancel-edit:hover { background: rgba(255,255,255,0.15); }
+
+        /* ✅ Toast نجاح */
+        #toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.5);
+            color: #22c55e; padding: 14px 30px; border-radius: 14px;
+            font-weight: 700; z-index: 9999; transition: transform 0.4s ease;
+            backdrop-filter: blur(10px); display: flex; align-items: center; gap: 10px;
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* ✅ ستايل الـ Checkbox */
+        .row-checkbox {
+            width: 18px; height: 18px; cursor: pointer;
+            accent-color: #3b82f6;
+        }
+
+        /* ✅ زر التصدير الانتقائي */
+        .btn-excel-selected {
+            background: rgba(250, 204, 21, 0.15);
+            border: 1px solid rgba(250, 204, 21, 0.4);
+            color: #facc15; font-weight: 800;
+            padding: 10px 20px; border-radius: 12px;
+            cursor: pointer; transition: 0.3s;
+            display: none; align-items: center; gap: 8px;
+            font-family: 'Cairo', sans-serif; font-size: 0.9rem;
+        }
+        .btn-excel-selected:hover { background: rgba(250, 204, 21, 0.3); box-shadow: 0 0 20px rgba(250, 204, 21, 0.3); }
+        .btn-excel-selected.visible { display: flex; }
+
+        /* ============================
+           💎 1. GLASSMORPHISM أعمق
+        ============================= */
+        .glass-panel {
+            background: rgba(255,255,255,0.04) !important;
+            backdrop-filter: blur(60px) brightness(1.3) saturate(1.5) !important;
+            border: 1px solid rgba(255,255,255,0.15) !important;
+            box-shadow: 0 0 120px rgba(0,0,0,0.95), inset 0 1px 0 rgba(255,255,255,0.1) !important;
+        }
+        .archive-container {
+            background: rgba(255,255,255,0.04) !important;
+            backdrop-filter: blur(50px) brightness(1.2) saturate(1.4) !important;
+            border: 1px solid rgba(255,255,255,0.12) !important;
+            box-shadow: 0 0 80px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.08) !important;
+        }
+
+        /* ============================
+           🃏 2. بطاقات الأرشيف
+        ============================= */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+
+        .archive-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 18px 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: cardIn 0.4s ease forwards;
+        }
+        .archive-card::before {
+            content: '';
+            position: absolute; top: 0; right: 0;
+            width: 3px; height: 100%;
+            background: linear-gradient(180deg, #3b82f6, transparent);
+            border-radius: 0 16px 16px 0;
+        }
+        .archive-card:hover {
+            background: rgba(59,130,246,0.07);
+            border-color: rgba(59,130,246,0.35);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 40px rgba(59,130,246,0.15);
+        }
+        .archive-card.card-selected {
+            background: rgba(59,130,246,0.1);
+            border-color: rgba(59,130,246,0.45);
+            box-shadow: 0 0 20px rgba(59,130,246,0.2);
+        }
+        @keyframes cardIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .card-name { font-size: 1rem; font-weight: 900; color: white; line-height: 1.3; }
+        .card-order { font-size: 0.75rem; color: #3b82f6; font-weight: 700; background: rgba(59,130,246,0.1); padding: 3px 10px; border-radius: 20px; }
+        .card-date { font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+        .card-actions { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
+        .card-btn {
+            flex: 1; padding: 8px; border-radius: 10px; border: none;
+            font-family: 'Cairo', sans-serif; font-size: 0.8rem; font-weight: 700;
+            cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .card-btn-view { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+        .card-btn-view:hover { background: rgba(59,130,246,0.3); box-shadow: 0 0 12px rgba(59,130,246,0.3); }
+        .card-btn-edit { background: rgba(250,204,21,0.1); color: #fbbf24; border: 1px solid rgba(250,204,21,0.2); }
+        .card-btn-edit:hover { background: rgba(250,204,21,0.25); box-shadow: 0 0 12px rgba(250,204,21,0.3); }
+        .card-btn-del { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+        .card-btn-del:hover { background: rgba(239,68,68,0.25); box-shadow: 0 0 12px rgba(239,68,68,0.3); }
+        .card-checkbox-wrap { display: flex; align-items: center; }
+
+        /* ============================
+           💥 3. زر التوليد بأنيماسيون
+        ============================= */
+        .btn-generate {
+            position: relative; overflow: hidden;
+        }
+        .btn-generate .btn-text { position: relative; z-index: 2; transition: 0.3s; }
+        .btn-generate .btn-glow {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at center, rgba(59,130,246,0.8) 0%, transparent 70%);
+            opacity: 0; transform: scale(0);
+            transition: all 0.5s ease; border-radius: inherit; z-index: 1;
+        }
+        .btn-generate:active .btn-glow { opacity: 1; transform: scale(2); }
+        .btn-generate.firing {
+            animation: btnFire 0.6s ease;
+        }
+        @keyframes btnFire {
+            0%   { transform: scale(1); box-shadow: 0 0 0 rgba(59,130,246,0); }
+            30%  { transform: scale(0.97); box-shadow: 0 0 40px rgba(59,130,246,0.8); }
+            60%  { transform: scale(1.02); box-shadow: 0 0 80px rgba(59,130,246,0.5); }
+            100% { transform: scale(1); box-shadow: 0 0 0 rgba(59,130,246,0); }
+        }
+        .ripple {
+            position: absolute; border-radius: 50%;
+            background: rgba(59,130,246,0.4);
+            transform: scale(0); animation: rippleAnim 0.6s linear;
+            pointer-events: none; z-index: 3;
+        }
+        @keyframes rippleAnim {
+            to { transform: scale(4); opacity: 0; }
+        }
+
+        @media print {
+    @page {
+        margin: 0; /* haddi hiya li kadi l-khidma d l-bas */
+    }
+    body {
+        margin: 0;
+        padding: 0;
+    }
+    .no-print { display: none !important; }
+    #preview-overlay { position: static; display: block !important; background: white; padding: 0; }
+    .paper-a4 { 
+        box-shadow: none; 
+        margin: 0 !important; 
+        width: 100%; 
+        padding: 0;
+    }
+}
+@media print {
+    /* 1. Force l-warqa t-kon A4 b-marge kafi */
+    @page {
+        size: A4 !important;
+        margin: 1.5cm !important; /* Had l-marge kikhlli jnab khawiyn nqiyn */
+    }
+
+    /* 2. Ay haja mkhbya khassha t-bqa mkhbya */
+    .no-print { display: none !important; }
+
+    /* 3. Re-set dyal l-body bach may-konch fih chi margin khfi */
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+    }
+
+    /* 4. L-mochkila dyal l-ktiba lasqa f-jnab (The fix) */
+    .paper-a4 {
+        position: relative !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important; /* Margins ghadi i-jiw mn @page */
+        box-shadow: none !important;
+        display: block !important;
+        border: none !important;
+    }
+
+    /* 5. Ila l-ktiba kat-dir page jdida f-placa ghalat */
+    p, h1, h2, h3, .underlined-label, div {
+        /* Hada kigul l-imprimante mat-9te3ch west l-bloc */
+        page-break-inside: avoid !important; 
+        break-inside: avoid !important;
+    }
+
+    /* 6. Fix dyal l-overlay (Ila knti kheddam b popup) */
+    #preview-overlay {
+        position: relative !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        display: block !important;
+        background: white !important;
+    }
+}    
+    </style>
+</head>
+    <body>
+    <div id="mo-overlay"></div>
+ 
+    <div class="bg-slider no-print">
+        <div class="slide active" style="background-image: url('https://ajmaroc.com/assets/images/upload/regions/region_67bcd73418657.jpg');"></div>
+    </div>
+
+    <div id="stars-bg"></div>
+
+    <div id="setup-section" class="glass-panel no-print">
+        <div class="art-side">
+            <div class="art-box">
+                <svg viewBox="0 0 200 250" style="width: 100%; height: 100%;">
+                    <rect x="25" y="25" width="150" height="200" fill="none" stroke="#2563eb" stroke-width="2" rx="15" />
+                    <path d="M50 70 L150 70" stroke="#2563eb" stroke-width="4" stroke-dasharray="100">
+                        <animate attributeName="stroke-dashoffset" from="100" to="0" dur="2s" repeatCount="indefinite" />
+                    </path>
+                    <path d="M50 110 L130 110" stroke="#fff" stroke-width="2" opacity="0.3" />
+                    <circle cx="150" cy="190" r="12" fill="none" stroke="#2563eb" stroke-width="2">
+                        <animate attributeName="r" values="10;15;10" dur="1.5s" repeatCount="indefinite" />
+                    </circle>
+                </svg>
+            </div>
+            <div class="mt-10 text-center">
+               <h1 class="text-3xl font-black text-white italic">كتابة الضبط</h1>
+               <p class="text-4xl text-blue-500 font-bold uppercase mt-2">كلميم</p>
+            </div>
+        </div>
+
+        <div class="form-side">
+            <div class="mb-8 flex justify-between items-center">
+                <h1 class="text-3xl font-black text-white italic">إدارة استرجاع المحجوزات</h1>
+                <img src="https://ajmaroc.com/assets/images/upload/regions/region_67bcd73418657.jpg" class="w-12 h-12 bg-white p-1 rounded-lg">
+            </div>
+            <input type="text" id="in-order" placeholder="الرقم الترتيبي للملف" class="input-field">
+            <input type="text" id="in-name" placeholder="الاسم الكامل للمستفيد" class="input-field text-lg">
+            <textarea id="in-type" rows="3" placeholder="وصف المحجوز..." class="input-field resize-none"></textarea>
+            <input type="text" id="in-reg" placeholder="رقم القيد بسجل المحجوزات" class="input-field">
+            <input type="date" id="in-date" class="input-field">
+            <button onclick="generateNow(event)" class="btn-generate">
+                <span class="btn-text">توليد ومعاينة الوثيقة</span>
+                <div class="btn-glow"></div>
+            </button>
+        </div>
+    </div>
+
+    <div class="archive-container no-print">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold flex items-center gap-2">
+                <i class="fas fa-history text-blue-500"></i> أرشيف العمليات الأخيرة
+            </h3>
+            <!-- ✅ أزرار التصدير -->
+            <div class="flex gap-3 items-center flex-wrap">
+                <button onclick="toggleAllCheckboxes({checked: document.querySelectorAll('.file-checkbox:checked').length < document.querySelectorAll('.file-checkbox').length})" class="btn-excel" style="background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.4);color:#818cf8">
+                    <i class="fas fa-check-double"></i> تحديد الكل
+                </button>
+                <button id="btn-export-selected" onclick="exportSelectedToExcel()" class="btn-excel-selected">
+                    <i class="fas fa-file-excel"></i> <span id="selected-count-label">تصدير المحددة</span>
+                </button>
+                <button onclick="exportToExcel()" class="btn-excel">
+                    <i class="fas fa-file-excel"></i> تصدير الكل
+                </button>
+            </div>
+        </div>
+        
+        <div class="relative">
+            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-full text-gray-500"></i>
+            <input type="text" id="searchArchive" onkeyup="searchTable()" placeholder="ابحث عن اسم المستفيد أو رقم الملف..." class="search-box">
+        </div>
+
+        <div id="cards-grid" class="cards-grid"> 
+        </div>
+    </div>
+
+    <div id="preview-overlay">
+        <div class="glass-toolbar no-print">
+            <button onclick="closePreview()" class="btn-nav bg-white/10 text-white border border-white/20">
+                <i class="fas fa-arrow-right"></i>  الرجوع الى الخلف 
+            </button>
+            <div class="flex gap-3">
+                <button onclick="downloadPNG()" class="btn-nav bg-emerald-500/80 text-white">
+                    <i class="fas fa-file-image"></i>  صورة
+                </button>
+                <button onclick="window.print()" class="btn-nav bg-blue-500/80 text-white">
+                    <i class="fas fa-print"></i> طبع
+                </button>
+            </div>
+        </div>
+
+        <div id="capture-area" class="paper-a4">
+            <div class="flex justify-between items-start mb-10 text-right text-black">
+                <div> 
+                    <p class="font-bold">المملكة المغربية</p>
+                    <p>وزارة العدل</p>
+                    <img src="https://ajmaroc.com/assets/images/upload/regions/region_67bcd73418657.jpg" class="w-16 my-2">
+                    <p class="text-xs">محكمة الاستئناف بكلميم</p>
+                    <p class="text-xs">كتابة الضبط</p>
+                    <p class="text-xs">شعبة المحجوزات</p>
+                </div> 
+            </div>
+            <div class="text-center mb-16 text-black"><h3 class="text-4xl font-bold underline">ملف استرجاع محجوز</h3></div>
+            <div class="space-y-12 text-right text-black text-2xl leading-relaxed">
+                <p class="font-bold"><span class="underlined-label">الرقم الترتيبي للملف:</span> <span id="out-order"></span></p>
+                <p class="font-bold"><span class="underlined-label">اسم المستفيد:</span> <span id="out-name" class="dynamic-text"></span></p>
+                
+                <div>
+                    <p class="font-bold underlined-label">نوع المحجوز المراد استرجاعه:</p>
+                    <div id="out-type" class="dynamic-text wrap-container"></div>
+                </div>
+
+                <p class="font-bold"><span class="underlined-label">رقم المحجوز بسجل المحجوزات:</span> <span id="out-reg" class="dynamic-text"></span></p>
+                <p class="font-bold"><span class="underlined-label">تاريخ استرجاع المحجوز:</span> <span id="out-date" class="dynamic-text"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✅ Modal التعديل -->
+    <div id="edit-modal">
+        <div class="modal-box">
+            <h2><i class="fas fa-edit ml-2"></i> تعديل الملف</h2>
+            <input type="hidden" id="edit-index">
+            <input type="text" id="edit-order" placeholder="الرقم الترتيبي للملف" class="modal-input">
+            <input type="text" id="edit-name" placeholder="الاسم الكامل للمستفيد" class="modal-input">
+            <textarea id="edit-type" rows="3" placeholder="وصف المحجوز..." class="modal-input resize-none"></textarea>
+            <input type="text" id="edit-reg" placeholder="رقم القيد بسجل المحجوزات" class="modal-input">
+            <input type="date" id="edit-date" class="modal-input">
+            <div class="modal-actions">
+                <button onclick="saveEdit()" class="btn-save-edit"><i class="fas fa-save ml-1"></i> حفظ التعديلات</button>
+                <button onclick="closeEditModal()" class="btn-cancel-edit">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✅ Toast -->
+    <div id="toast"><i class="fas fa-check-circle"></i> <span id="toast-msg"></span></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mojs/core"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <script>
+        // ✅ دالة Toast
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function searchTable() {
+            let input = document.getElementById("searchArchive").value.toUpperCase();
+            document.querySelectorAll('.archive-card').forEach(card => {
+                card.style.display = card.innerText.toUpperCase().includes(input) ? '' : 'none';
+            });
+        }
+
+        // النجوم
+        const bg = document.getElementById('stars-bg');
+        for (let i = 0; i < 100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.width = Math.random() * 3 + 'px'; star.style.height = star.style.width;
+            star.style.left = Math.random() * 100 + '%'; star.style.top = Math.random() * 100 + '%';
+            bg.appendChild(star);
+        }
+
+        const overlay = document.getElementById('mo-overlay');
+        const burst = new mojs.Burst({
+            parent: '#mo-overlay', radius: { 0: 500 }, count: 15,
+            children: { shape: 'circle', fill: { 'white' : '#3b82f6' }, duration: 2000, radius: 20, strokeWidth: 2 }
+        });
+        const circle = new mojs.Shape({
+            parent: '#mo-overlay', shape: 'circle', radius: { 0: 1000 }, fill: 'transparent',
+            stroke: '#3b82f6', strokeWidth: { 50 : 0 }, duration: 1500, delay: 200
+        });
+
+        window.addEventListener('load', () => {
+            burst.play(); circle.play();
+            setTimeout(() => {
+                overlay.style.transition = 'opacity 1s ease';
+                overlay.style.opacity = '0';
+                document.body.classList.add('system-ready');
+                setTimeout(() => overlay.remove(), 1000);
+            }, 800);
+            loadArchive();
+        });
+
+        const slides = document.querySelectorAll('.slide');
+        let currentSlide = 0;
+        function playSlideshow() {
+            gsap.to(slides[currentSlide], { opacity: 0, scale: 1.2, duration: 2 });
+            currentSlide = (currentSlide + 1) % slides.length;
+            slides[currentSlide].classList.add('active');
+            gsap.fromTo(slides[currentSlide], { opacity: 0, scale: 1.3 }, { opacity: 0.25, scale: 1, duration: 6, ease: "linear" });
+        }
+        setInterval(playSlideshow, 6000);
+
+        const inputs = document.querySelectorAll('.input-field');
+        const panel = document.getElementById('setup-section');
+        inputs.forEach(input => {
+            input.addEventListener('focus', () => panel.classList.add('system-focus'));
+            input.addEventListener('blur', () => panel.classList.remove('system-focus'));
+        });
+
+        function generateNow(event) {
+            const order = document.getElementById('in-order').value || '........';
+            const name = document.getElementById('in-name').value || '................';
+            const type = document.getElementById('in-type').value || '................';
+            const reg = document.getElementById('in-reg').value || '........';
+            const dateInput = document.getElementById('in-date').value;
+            const dateStr = dateInput ? new Date(dateInput).toLocaleDateString('ar-MA') : '........';
+
+            // ✅ أنيماسيون زر التوليد
+            const btn = event.currentTarget;
+            btn.classList.add('firing');
+            if (event) {
+                const rect = btn.getBoundingClientRect();
+                const ripple = document.createElement('span');
+                ripple.className = 'ripple';
+                const size = Math.max(btn.offsetWidth, btn.offsetHeight);
+                ripple.style.width = ripple.style.height = size + 'px';
+                ripple.style.left = (event.clientX - rect.left - size/2) + 'px';
+                ripple.style.top = (event.clientY - rect.top - size/2) + 'px';
+                btn.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 700);
+            }
+            setTimeout(() => btn.classList.remove('firing'), 600);
+
+            document.getElementById('out-order').innerText = order;
+            document.getElementById('out-name').innerText = name;
+            document.getElementById('out-type').innerText = type;
+            document.getElementById('out-reg').innerText = reg;
+            document.getElementById('out-date').innerText = dateStr;
+
+            if(order !== '........') {
+                saveToArchive({ order, name, type, reg, dateInput, dateStr });
+            }
+
+            document.getElementById('preview-overlay').style.display = 'block';
+            window.scrollTo(0,0);
+        }
+
+        function saveToArchive(data) {
+            let archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            archive = archive.filter(item => item.order !== data.order);
+            archive.unshift(data);
+            if(archive.length > 20) archive.pop(); 
+            localStorage.setItem('myArchive', JSON.stringify(archive));
+            loadArchive();
+        }
+
+        function loadArchive() {
+            const archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            const grid = document.getElementById('cards-grid');
+            grid.innerHTML = '';
+
+            if (archive.length === 0) {
+                grid.innerHTML = '<p style="color:rgba(255,255,255,0.3);text-align:center;padding:30px;grid-column:1/-1"><i class="fas fa-folder-open" style="font-size:2rem;display:block;margin-bottom:10px"></i>الأرشيف فارغ</p>';
+                return;
+            }
+
+            archive.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'archive-card';
+                card.id = `card-${index}`;
+                card.style.animationDelay = (index * 0.06) + 's';
+                card.innerHTML = `
+                    <div class="card-header">
+                        <div style="flex:1">
+                            <div class="card-name">${item.name}</div>
+                            <div class="card-date"><i class="fas fa-calendar-alt"></i>${item.dateStr}</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <span class="card-order">${item.order}</span>
+                            <input type="checkbox" class="row-checkbox file-checkbox" data-index="${index}" onchange="updateSelectedBtn()" title="تحديد">
+                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="card-btn card-btn-view" onclick="reprint(${index})"><i class="fas fa-eye"></i> معاينة</button>
+                        <button class="card-btn card-btn-edit" onclick="openEditModal(${index})"><i class="fas fa-edit"></i> تعديل</button>
+                        <button class="card-btn card-btn-del" onclick="deleteArchive(${index})"><i class="fas fa-trash"></i> حذف</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function reprint(index) {
+            const archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            const item = archive[index];
+            document.getElementById('out-order').innerText = item.order;
+            document.getElementById('out-name').innerText = item.name;
+            document.getElementById('out-type').innerText = item.type;
+            document.getElementById('out-reg').innerText = item.reg;
+            document.getElementById('out-date').innerText = item.dateStr;
+            document.getElementById('preview-overlay').style.display = 'block';
+        }
+
+        function deleteArchive(index) {
+            if(confirm('هل تريد حذف هذا الملف من الأرشيف؟')) {
+                let archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+                archive.splice(index, 1);
+                localStorage.setItem('myArchive', JSON.stringify(archive));
+                loadArchive();
+                showToast('تم حذف الملف بنجاح');
+            }
+        }
+
+        // ✅ تحديد / إلغاء تحديد الكل
+        function toggleAllCheckboxes(masterCb) {
+            document.querySelectorAll('.file-checkbox').forEach(cb => {
+                cb.checked = masterCb.checked;
+                const card = cb.closest('.archive-card');
+                if (card) card.classList.toggle('card-selected', cb.checked);
+            });
+            updateSelectedBtn();
+        }
+
+        // ✅ تحديث زر التصدير المحدد
+        function updateSelectedBtn() {
+            const checked = document.querySelectorAll('.file-checkbox:checked');
+            const btn = document.getElementById('btn-export-selected');
+
+            // تلوين البطاقات
+            document.querySelectorAll('.file-checkbox').forEach(cb => {
+                const card = cb.closest('.archive-card');
+                if (card) card.classList.toggle('card-selected', cb.checked);
+            });
+
+            if (checked.length > 0) {
+                btn.classList.add('visible');
+                document.getElementById('selected-count-label').innerText = `تصدير المحددة (${checked.length})`;
+            } else {
+                btn.classList.remove('visible');
+            }
+        }
+
+        // ✅ تصدير الملفات المحددة فقط
+        function exportSelectedToExcel() {
+            const archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            const checked = document.querySelectorAll('.file-checkbox:checked');
+            if (checked.length === 0) { showToast('لم تحدد أي ملف!'); return; }
+
+            const selectedData = [];
+            checked.forEach(cb => {
+                const index = parseInt(cb.getAttribute('data-index'));
+                const item = archive[index];
+                selectedData.push({
+                    'الرقم الترتيبي': item.order,
+                    'اسم المستفيد': item.name,
+                    'وصف المحجوز': item.type,
+                    'رقم القيد': item.reg,
+                    'تاريخ الاسترجاع': item.dateStr
+                });
+            });
+
+            const ws = XLSX.utils.json_to_sheet(selectedData);
+            ws['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 60 }, { wch: 20 }, { wch: 20 }];
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for (let R = 1; R <= range.e.r; R++) {
+                const cell = XLSX.utils.encode_cell({ r: R, c: 2 });
+                if (ws[cell]) ws[cell].s = { alignment: { wrapText: true, vertical: 'top', horizontal: 'right', readingOrder: 2 } };
+                ws['!rows'] = ws['!rows'] || [];
+                ws['!rows'][R] = { hpt: 60 };
+            }
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'ملفات مختارة');
+            XLSX.writeFile(wb, `ملفات_مختارة_${Date.now()}.xlsx`);
+            showToast(`تم تصدير ${checked.length} ملف إلى Excel ✓`);
+        }
+
+        // ✅ فتح Modal التعديل
+        function openEditModal(index) {
+            const archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            const item = archive[index];
+            document.getElementById('edit-index').value = index;
+            document.getElementById('edit-order').value = item.order;
+            document.getElementById('edit-name').value = item.name;
+            document.getElementById('edit-type').value = item.type;
+            document.getElementById('edit-reg').value = item.reg;
+            document.getElementById('edit-date').value = item.dateInput || '';
+            document.getElementById('edit-modal').classList.add('open');
+        }
+
+        // ✅ إغلاق Modal التعديل
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.remove('open');
+        }
+
+        // ✅ حفظ التعديلات
+        function saveEdit() {
+            const index = parseInt(document.getElementById('edit-index').value);
+            const dateInput = document.getElementById('edit-date').value;
+            const dateStr = dateInput ? new Date(dateInput).toLocaleDateString('ar-MA') : '........';
+
+            const updatedItem = {
+                order: document.getElementById('edit-order').value,
+                name: document.getElementById('edit-name').value,
+                type: document.getElementById('edit-type').value,
+                reg: document.getElementById('edit-reg').value,
+                dateInput: dateInput,
+                dateStr: dateStr
+            };
+
+            let archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            archive[index] = updatedItem;
+            localStorage.setItem('myArchive', JSON.stringify(archive));
+            loadArchive();
+            closeEditModal();
+            showToast('تم حفظ التعديلات بنجاح ✓');
+        }
+
+        // ✅ تصدير الأرشيف إلى Excel
+        function exportToExcel() {
+            const archive = JSON.parse(localStorage.getItem('myArchive') || '[]');
+            if (archive.length === 0) {
+                showToast('الأرشيف فارغ! لا توجد بيانات للتصدير');
+                return;
+            }
+
+            const data = archive.map((item, i) => ({
+                'الرقم الترتيبي': item.order,
+                'اسم المستفيد': item.name,
+                'وصف المحجوز': item.type,
+                'رقم القيد': item.reg,
+                'تاريخ الاسترجاع': item.dateStr
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(data, { skipHeader: false });
+            const wb = XLSX.utils.book_new();
+
+            // ضبط عرض الأعمدة
+            ws['!cols'] = [
+                { wch: 18 }, { wch: 30 }, { wch: 60 }, { wch: 20 }, { wch: 20 }
+            ];
+
+            // ✅ تفعيل التفاف النص لكل الخلايا في عمود وصف المحجوز
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for (let R = 1; R <= range.e.r; R++) {
+                const cellAddress = XLSX.utils.encode_cell({ r: R, c: 2 }); // العمود الثالث = وصف المحجوز
+                if (ws[cellAddress]) {
+                    ws[cellAddress].s = {
+                        alignment: { wrapText: true, vertical: 'top', horizontal: 'right', readingOrder: 2 }
+                    };
+                }
+            }
+
+            // ✅ ضبط ارتفاع الصفوف تلقائياً
+            ws['!rows'] = [];
+            for (let R = 1; R <= range.e.r; R++) {
+                ws['!rows'][R] = { hpt: 60 };
+            }
+
+            XLSX.utils.book_append_sheet(wb, ws, 'أرشيف المحجوزات');    
+            const today = new Date().toLocaleDateString('ar-MA');
+            XLSX.writeFile(wb, `أرشيف_المحجوزات_${Date.now()}.xlsx`);
+            showToast(`تم تصدير ${archive.length} ملف إلى Excel ✓`);
+        }
+
+        document.getElementById('edit-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeEditModal();
+        });
+        
+        function closePreview() { document.getElementById('preview-overlay').style.display = 'none'; }
+
+        function downloadPNG() {
+            html2canvas(document.getElementById('capture-area'), { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Doc-' + Date.now() + '.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+    </script>
+</body> 
+</html>
